@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PONG</title>
+    <style>
+        body {
+            background: black;
+            color: white;
+            text-align: center;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 2rem;
+            color: #4CAF50;
+        }
+
+        #gameContainer {
+            display: none; /* Initially hidden */
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #menuScreen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        canvas {
+            background: #000;
+            display: block;
+            border: 2px solid #fff;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+        }
+
+        .menu-button {
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            padding: 15px 32px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            margin: 10px 0;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+
+        .menu-button:hover {
+            background-color: #45a049;
+            transform: scale(1.05);
+        }
+
+        #controlsInfo {
+            font-size: 0.8rem;
+            margin-top: 2rem;
+            color: #aaa;
+        }
+
+        #messageBox {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px 40px;
+            border-radius: 10px;
+            box-shadow: 0 0 15px #4CAF50;
+            z-index: 10;
+        }
+
+        #playAgainBtn {
+            margin-top: 15px;
+        }
+
+        /* ✨ NEW STYLE */
+        #backToMenuBtn {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="menuScreen">
+        <h1>PONG</h1>
+        <button id="vsPlayerBtn" class="menu-button">VS PLAYER</button>
+        <button id="vsComBtn" class="menu-button">VS COM</button>
+        <div id="controlsInfo">
+            <p>VS Player Controls:</p>
+            <p>Left Paddle: W & S</p>
+            <p>Right Paddle: Up & Down Arrows</p>
+        </div>
+    </div>
+
+    <div id="gameContainer">
+        <h1>PONG</h1>
+        <canvas id="pongCanvas" width="800" height="500"></canvas>
+        <button id="backToMenuBtn" class="menu-button">Back to Menu</button>
+    </div>
+    
+    <div id="messageBox">
+        <h2 id="winnerMessage"></h2>
+        <button id="playAgainBtn" class="menu-button">Play Again</button>
+    </div>
+
+    <script>
+        const menuScreen = document.getElementById("menuScreen");
+        const gameContainer = document.getElementById("gameContainer");
+        const vsPlayerBtn = document.getElementById("vsPlayerBtn");
+        const vsComBtn = document.getElementById("vsComBtn");
+        const canvas = document.getElementById("pongCanvas");
+        const ctx = canvas.getContext("2d");
+        const messageBox = document.getElementById("messageBox");
+        const winnerMessage = document.getElementById("winnerMessage");
+        const playAgainBtn = document.getElementById("playAgainBtn");
+        // ✨ GET NEW BUTTON
+        const backToMenuBtn = document.getElementById("backToMenuBtn");
+
+        let gameMode = null;
+        let paddleHeight = 100, paddleWidth = 10;
+        let leftY, rightY;
+        let paddleSpeed = 8;
+
+        const initialBallSpeed = 4;
+        let ballSize = 10;
+        let ballX, ballY;
+        let ballSpeedX, ballSpeedY;
+
+        let leftScore = 0, rightScore = 0;
+        let matchPoint = null;
+        let winner = null;
+        
+        // ✨ ADD VARIABLE TO TRACK THE ANIMATION
+        let animationFrameId = null;
+
+        let keys = {};
+        document.addEventListener("keydown", e => keys[e.key] = true);
+        document.addEventListener("keyup", e => keys[e.key] = false);
+
+        function resetBall() {
+            ballX = canvas.width / 2 - ballSize / 2;
+            ballY = canvas.height / 2 - ballSize / 2;
+            ballSpeedX = initialBallSpeed * (Math.random() > 0.5 ? 1 : -1);
+            ballSpeedY = initialBallSpeed * (Math.random() > 0.5 ? 1 : -1);
+        }
+
+        function resetGame() {
+            messageBox.style.display = "none";
+            leftY = canvas.height / 2 - paddleHeight / 2;
+            rightY = canvas.height / 2 - paddleHeight / 2;
+            leftScore = 0;
+            rightScore = 0;
+            matchPoint = null;
+            winner = null;
+            resetBall();
+        }
+
+        function scorePoint(player) {
+            if (player === "left") {
+                leftScore++;
+            } else {
+                rightScore++;
+            }
+
+            resetBall();
+
+            if (leftScore >= 11 && (leftScore - rightScore) >= 2) {
+                winner = "left";
+            } else if (rightScore >= 11 && (rightScore - leftScore) >= 2) {
+                winner = "right";
+            } else {
+                if (leftScore >= 10 && (leftScore - rightScore) >= 1) {
+                    matchPoint = "left";
+                } else if (rightScore >= 10 && (rightScore - leftScore) >= 1) {
+                    matchPoint = "right";
+                } else {
+                    matchPoint = null;
+                }
+            }
+        }
+
+        function drawPaddle(x, y) {
+            ctx.fillStyle = "white";
+            ctx.fillRect(x, y, paddleWidth, paddleHeight);
+        }
+
+        function drawBall() {
+            ctx.fillStyle = "white";
+            ctx.fillRect(ballX, ballY, ballSize, ballSize);
+        }
+
+        function drawScore() {
+            ctx.font = "30px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(leftScore, canvas.width / 4, 50);
+            ctx.fillText(rightScore, 3 * canvas.width / 4, 50);
+
+            if (matchPoint) {
+                ctx.font = "20px Arial";
+                ctx.fillText("MATCH POINT!", matchPoint === "left" ? canvas.width / 4 : 3 * canvas.width / 4, 80);
+            }
+
+            if (winner) {
+                winnerMessage.textContent = `${winner.toUpperCase()} WINS!`;
+                messageBox.style.display = "block";
+            }
+        }
+
+        function drawCenterLine() {
+            ctx.fillStyle = "white";
+            for (let y = 0; y < canvas.height; y += 20) {
+                ctx.fillRect(canvas.width / 2 - 1, y, 2, 10);
+            }
+        }
+
+        function updatePaddles() {
+            if (keys["w"]) leftY -= paddleSpeed;
+            if (keys["s"]) leftY += paddleSpeed;
+
+            if (gameMode === "vs") {
+                if (keys["ArrowUp"]) rightY -= paddleSpeed;
+                if (keys["ArrowDown"]) rightY += paddleSpeed;
+            } else if (gameMode === "com") {
+                const comSpeed = 3;
+                if (rightY + paddleHeight / 2 < ballY - 10) {
+                    rightY += comSpeed;
+                } else if (rightY + paddleHeight / 2 > ballY + 10) {
+                    rightY -= comSpeed;
+                }
+            }
+
+            if (leftY < 0) leftY = 0;
+            if (leftY + paddleHeight > canvas.height) leftY = canvas.height - paddleHeight;
+            if (rightY < 0) rightY = 0;
+            if (rightY + paddleHeight > canvas.height) rightY = canvas.height - paddleHeight;
+        }
+
+        function updateBall() {
+            ballX += ballSpeedX;
+            ballY += ballSpeedY;
+
+            if (ballY <= 0 || ballY + ballSize >= canvas.height) {
+                ballSpeedY = -ballSpeedY;
+            }
+
+            if (ballX <= paddleWidth && ballY + ballSize >= leftY && ballY <= leftY + paddleHeight) {
+                ballSpeedX = -ballSpeedX;
+            }
+
+            if (ballX + ballSize >= canvas.width - paddleWidth && ballY + ballSize >= rightY && ballY <= rightY + paddleHeight) {
+                ballSpeedX = -ballSpeedX;
+            }
+
+            if (ballX < 0) scorePoint("right");
+            if (ballX > canvas.width) scorePoint("left");
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawCenterLine();
+            drawPaddle(0, leftY);
+            drawPaddle(canvas.width - paddleWidth, rightY);
+            drawBall();
+            drawScore();
+
+            if (!winner) {
+                updatePaddles();
+                updateBall();
+            }
+
+            // ✨ STORE THE ANIMATION FRAME ID
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame(mode) {
+            gameMode = mode;
+            menuScreen.style.display = "none";
+            gameContainer.style.display = "flex";
+            resetGame();
+            gameLoop();
+        }
+
+        vsPlayerBtn.addEventListener("click", () => startGame("vs"));
+        vsComBtn.addEventListener("click", () => startGame("com"));
+        playAgainBtn.addEventListener("click", () => resetGame());
+        
+        // ✨ ADD EVENT LISTENER FOR THE BACK BUTTON
+        backToMenuBtn.addEventListener('click', () => {
+            // Stop the game loop
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+
+            // Hide game screen and show menu screen
+            gameContainer.style.display = 'none';
+            menuScreen.style.display = 'flex';
+            
+            // Ensure the end-game message is hidden as well
+            messageBox.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
